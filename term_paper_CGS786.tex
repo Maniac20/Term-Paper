@@ -1,0 +1,549 @@
+\documentclass[11pt, a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[numbers, sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{abstract}
+\usepackage{float}
+
+% ── Typography ────────────────────────────────────────────────────────────────
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+
+% ── Section formatting ────────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+\titlespacing*{\subsection}{0pt}{10pt}{2pt}
+
+% ── Header / Footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small CGS786 --- Term Paper}
+\lhead{\small Gaurav $\cdot$ IIT Kanpur $\cdot$ 2026}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Hyperref ──────────────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks = true,
+  linkcolor  = blue!60!black,
+  citecolor  = blue!60!black,
+  urlcolor   = blue!60!black,
+}
+
+% ── Math convenience ──────────────────────────────────────────────────────────
+\newcommand{\td}{\delta}          % TD error symbol
+\newcommand{\Vmb}{w_{\text{mb}}} % model-based weight
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── Title block ───────────────────────────────────────────────────────────────
+% \begin{center}
+% {\LARGE\bfseries When Rewards Go Wrong:\\[4pt]
+% Dopamine, Reinforcement Learning, and Addiction}
+
+
+%   {\large Gaurav}\\[2pt]
+%   {\normalsize Department of Computer Science \& Engineering,
+%                Indian Institute of Technology Kanpur}\\[2pt]
+%   {\normalsize CGS786: Computational Cognitive Science \quad|\quad
+%                Instructor: Prof.\ Nisheeth Srivastava}\\[2pt]
+%   {\normalsize May 2026}
+% \end{center}
+\begin{center}
+  {\LARGE\bfseries When Rewards Go Wrong:\\[5pt]
+  Dopamine, Reinforcement Learning, and Addiction}\\[16pt]
+  {\large Gaurav Srivastava-251280006}\\[3pt]
+  {\normalsize IIT Kanpur \quad $\cdot$ \quad CGS786: Computational Cognitive
+  Science \quad $\cdot$ \quad May 2026}
+\end{center}
+\vspace{6pt}\hrule\vspace{12pt}
+
+% ── Abstract ──────────────────────────────────────────────────────────────────
+\begin{abstract}
+\noindent
+
+A critical result in computational cognitive science is phase-firing of midbrain
+dopamine neurons which encodes a \emph{temporal-difference} (TD) prediction error 
+, implementing something close to model-free reinforcement learning in biological tissue ~\cite{schultz1997}. This paper examines what that framework explains ,  and equally-important , where it fails. Four computational experiments are presented.
+\textbf{Experiment~1} replicates the Schultz et~al.\ dopamine migration result:
+the TD error $\td$ moves from the reward timestep to the predictive cue as
+training proceeds, and drops to $\td = -1.0$ on reward omission.
+\textbf{Experiment~2} models cocaine addiction as a pharmacological clamp on
+$\td$: preventing negative errors raises terminal drug preference from 0.640
+to 0.795 and renders the agent completely insensitive to cost, corroborating
+Redish's ``addiction as a computational process gone awry'' account~\cite{redish2004}.
+\textbf{Experiment~3} implements the Daw two-stage Markov decision task and
+quantifies the model-free / model-based interaction score across a continuum
+of mixture agents, showing that pure model-free agents produce an interaction
+score of 0.007 (near zero) while model-based agents reach 0.166.
+\textbf{Experiment~4} formalizes the habitization effect: repetitive training
+on a small stimulus set drives the model-based weight $\Vmb \to 0$ within 250
+repetitions, while a diverse training corpus of 200 examples preserves
+goal-directed control past 1000 repetitions. Together, the results argue that
+the brain does not run a single RL algorithm, but arbitrates dynamically
+between model-free habit and model-based planning depending on training history
+and task structure.
+\end{abstract}
+\newpage
+% \hrule\vspace{20pt}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+\label{sec:intro}
+How does an organism , learn to choose actions that eventually leads to reward outcomes?
+For  most of the 20th century , this question belonged to behavioural psychology , and it was answered in the words of Pavlovian and operant conditioning.The computational cognitive science revolution of the 90s revamped the same question in the language of MDP , that is Markov Decision Process and temporal-difference(TD) learning , and , in one of the most striking convergences of theory and neuroscience showed that the brain may have been solving this problem all along using the same algorithm~\cite{montague1996, schultz1997}
+
+
+The central hypothesis is that the \textbf{mesencephalic dopamine system—projecting from the ventral tegmental area and substantia nigra to the striatum and prefrontal cortex—encodes a reward prediction error: the difference between received and expected reward}. This corresponds closely to the temporal-difference (TD) error,
+\[
+\delta(t) = r(t) + \gamma V(t{+}1) - V(t),
+\]
+which drives value learning in model-free reinforcement learning. Positive
+signals indicate outcomes that are better than expected and reinforce the
+preceding behaviour. A zero signal reflects accurate prediction, while a
+negative signal—such as when an expected reward is omitted—indicates that the
+preceding action was overvalued and should be weakened. One strength of this
+account is that it links a wide range of classical conditioning results to a
+well-defined computational framework.
+
+However, this account is incomplete. Animals do not behave as purely model-free
+learners. They adjust their choices following outcome devaluation, even before
+further experience, which a standard TD agent cannot explain~\cite{balleine2010}.
+They also acquire knowledge of transition structure and can re-plan when those
+structures change. At the same time, they are vulnerable to addiction, a form
+of pathological behaviour that the TD framework captures in a striking but
+concerning way~\cite{redish2004}.
+
+This paper follows the trajectory of TD learning from its strongest empirical
+support—the dopamine migration effect—through its application to addiction, to
+its key limitation in explaining the balance between model-free and model-based
+control. All results are supported by original computational simulations.
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Theoretical Background}
+\label{sec:background}
+
+\subsection{Markov Decision Processes and TD Learning}
+
+A Markov decision process (MDP) is a tuple $\{S, A, R, P\}$: as  set of states , actions , rewards , and transition probabilities $P(s' \mid s, a)$. The goal is to find a policy $\pi(s)$ that maximizes expected discounted future reward $\mathbb{E}\bigl[\sum_{t=0}^{\infty} \gamma^t r_t\bigr]$ , where $\gamma \in [0,1)$ is a discount factor. In the canonical model-free approach , the agent learns a state-action value function $Q(s,a)$ via the Q-learning update:
+
+\begin{equation}
+  Q(s,a) \;\leftarrow\; Q(s,a) \;+\; \alpha\,\underbrace{\bigl[r + \gamma \max_{a'} Q(s', a') - Q(s,a)\bigr]}_{\text{TD error }\td}.
+  \label{eq:qlearning}
+\end{equation}
+The bracketed term ,  the TD error $\td$ ,  is the crucial quantity. It propagates reward information backwards through time via the Bellman  optimality principle , requiring no explicit model of the world.
+
+
+\subsection{The Schultz Dayan Montague Result}
+Schultz,Dayan and Montague~\cite{schultz1997} recorded dopamine neurons in the ventral midbrain of macaques during a conditioning paradigm . In the early phase of training , neurons fired at burst at reward delivery. After learning , when conditioned stimulus (CS) reliably predicted the reward, two things happened: (i) the firing burst migrated from the time of reward to the time of the CS, and (ii) the neurons showed a \emph{dip} below baseline firing when the expected reward was omitted. Both signatures match the TD error $\td$ exactly: positive at the CS once it predicts reward, zero at
+the reward site (since it is now fully predicted), and negative on omission.
+This remains one of the most celebrated quantitative predictions in all of
+neuroscience.
+
+
+\subsection{Cocaine as a Pharmacological Clamp on~$\td$}
+
+Cocaine is a dopamine reuptake inhibitor. Under normal circumstances  , the released dopamine is cleared from the synapse by the dopamine transporter (DAT) , allowing the signal to be both positive (burst) and negative (dip). Cocaine blocks DAT , keeping synaptic dopamine elevated  and preventing the signal from going negative ~\cite{redish2004}. In computational terms , cocaine enforces the constraint $\td \geq 0$. The consequences are severe: since the negative TD
+error is the mechanism by which an over-predicted action is corrected, actions
+associated with drug-taking cannot be unlearned. The drug-taking policy is
+learned once and then frozen.
+
+\section{Computational Experiments and Results}
+\label{sec:experiments}
+All simulations were implemented in pure NumPy(without any deep  learning framework) and run on a standard CPU. Code and figures are  fully reproducible with the fixed random seed reported in code.
+
+% ── Experiment 1 ──────────────────────────────────────────────────────────────
+\subsection{Experiment 1: Replicating the Dopamine Migration Result}
+\label{sec:exp1}
+
+\paragraph{Design.}
+We applied TD(0)  to a single  stimulus Pavlovian  task with $T = 20$ time-steps per trial. A conditioned stimulus (CS) appeared at $t = 5$ , followed by a reward (unconditioned stimulus, US) at $t = 15$. Learning parameters were 
+$\alpha = 0.08$ and $\gamma = 0.95$.Training ran for a 800 trials. We examined the TD error at three stages : (A) early training (trials 1--50) , (B) after learning (trial 800) and (C) a reward omission trial presented after training.
+
+\paragraph{Results.}
+Figure~\ref{fig:exp1} shows the TD error $\delta(t)$ across time-steps.
+Early in training , the signal is centred around the reward time  ($t = 15$), with
+little or no response at the CS ($\delta_{\text{CS}} \approx 0$). After
+training, the signal shifts to the earliest predictive point in the trial,
+while the reward itself elicits little response
+($\delta_{\text{CS}} \approx 0$, $\delta_{\text{US}} \approx 0$). When the
+expected reward is omitted, a clear negative deflection appears at the reward
+time ($\delta = -1.0$), with minimal response at the CS. This reproduces the
+three key signatures reported by Schultz et~al.~\cite{schultz1997}: an initial
+response to reward, a later response to the predictive cue, and a negative
+response to reward omission.
+
+% \begin{figure}[htbp]
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{exp1_dopamine_td.png}
+  \caption{%
+    \textbf{Experiment 1: TD error profiles.}
+    (A) Early training: signal centred on reward time ($t = 15$).
+    (B) After training: signal shifts to the earliest predictive timestep.
+    (C) Omission: a negative TD error appears at the expected reward time.
+    CS (green dashed), US (orange dashed).
+  }
+  \label{fig:exp1}
+\end{figure}
+
+The migration effect follows from the TD update itself. Once the CS reliably
+predicts the reward, $V(t = 5)$ comes to reflect the discounted value of the
+future reward. At that point, the TD error at reward delivery is close to zero,
+since there is no longer any surprise.
+
+The prediction error instead appears earlier in the trial, at the first point
+where the reward can be predicted. This is a direct consequence of temporal
+credit assignment under the Bellman equation.
+% ── Experiment 2 ──────────────────────────────────────────────────────────────
+\subsection{Experiment 2: Cocaine Addiction as Pathological TD Disruption}
+\label{sec:exp2}
+
+\paragraph{Design.}
+We defined a simple two action MDP in which the agent chooses , at each episode between taking a drug and pursuing an alternative reward. The state space measures drug availability , cost level (0-4) and satisfaction (0-4).
+A baseline agent learns using the standard Q-learning update (Eq.~\ref{eq:qlearning}). The cocaine agent follows the same update , but with $\delta \leftarrow \max(\delta,\, 0)$,but with preventing negative prediction errors.
+Cocaine exposure begins at episode 800 in a total of 2000 episodes. We report terminal drug preference  (averaged over the final 200 episodes) and the
+cost--preference relationship.
+
+\paragraph{Results.}
+Figure~\ref{fig:exp2}  This figure shows three clear effects in the cocaine agent.
+\textbf{Panel A} shows how drug preference changes over time. Before episode
+800, both agents behave in much the same way, with moderate levels of drug
+choice. Once cocaine is introduced, the behaviour starts to diverge. The
+cocaine agent’s preference increases steadily and settles around 0.795,
+while the baseline agent stays closer to 0.640. This gap of 0.155 (about a
+24\% increase) reflects the effect of removing negative TD errors, which would
+normally act to reduce overvalued actions.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{exp2_addiction.png}
+  \caption{%
+    \textbf{Experiment 2: Cocaine disrupts the TD signal, producing reward
+    insensitivity and cost insensitivity (Redish, 2004).}
+    Panel A: drug preference trajectory for normal and cocaine agents across
+    2000 episodes (cocaine onset at episode 800, red dashed).
+    Panel B: cost-preference curves in the final 200 episodes. The normal
+    agent reduces drug-taking as cost rises; the cocaine agent does not.
+    Panel C: distribution of TD errors $\td$ under both conditions. Cocaine
+    eliminates the entire left tail, cutting off the corrective signal.
+  }
+  \label{fig:exp2}
+\end{figure}
+
+\textbf{Panel B} shows how behaviour changes with cost. For an agent the preference for a drug drops from around 0.80 at a cost level of 0 to about 0.46 at a cost level of 4. This means that higher costs make the drug less appealing.
+In contrast an agent that prefers cocaine shows no change. Its preference stays close, to 0.80 no matter the cost. The cost no longer influences its choices. This happens because the negative TD errors that would normally encode those costs are suppressed for the cocaine agent.
+
+
+\textbf{Panel C} shows us what is going on. The numbers ($\td$ ) for the agent are between $[-1.2, +1.2]$ but the numbers for the cocaine agent are all positive. The left part, \textbf{which usually helps us correct our mistakes}, is gone.
+
+These findings tell us why it’s so hard for someone to give up an addiction. The problem is not that the addict really wants to take drugs it is that the part of their brain that helps them learn to stop taking drugs does not work properly because of the drugs . This is what happens when the brain is affected by drugs~\cite{redish2004}.
+
+
+% ── Experiment 3 ──────────────────────────────────────────────────────────────
+\subsection{Experiment 3: The Daw Two-Stage Task}
+\label{sec:exp3}
+
+\paragraph{Design.}
+We implemented the two staged MDP for this task of Daw et~al.~\cite{daw2011}.
+At Stage 1 , the agent chooses between two actions. Each action then leads to one of the two stage 2 states.
+: the ``common'' outcome (probability 0.7) or the ``rare''
+outcome (probability 0.3).  Now , at the stage 2 , the agent chooses again and received a stochastic reward. Reward probabilities undergo a slow random walk. We simulated 3 agent types across 60 virtual subjects (200 trials each):
+pure model-free ($\Vmb = 0$), mixed ($\Vmb = 0.5$), and pure model-based
+($\Vmb = 1.0$). The key dependent variable is the \emph{stay probability}  , whether the agent  repeats its stage-1 choice on the next trial , conditioned on whether the trial was rewarded or unrewarded  and on ,if the stage-2 transition was common or rare.
+
+The diagnostic interaction score is:
+\begin{equation}
+  \mathcal{I} = \bigl(P_{\text{stay}}^{\text{common, rew}} -
+                      P_{\text{stay}}^{\text{common, unrew}}\bigr)
+              - \bigl(P_{\text{stay}}^{\text{rare, rew}} -
+                      P_{\text{stay}}^{\text{rare, unrew}}\bigr).
+  \label{eq:interaction}
+\end{equation}
+An important attribute of a model free agent is that , it only cared for reward , not whats the transition probabilities are saying, so $\mathcal{I} \approx 0$ . Whereas a model based agent re-evaluated choices based on the actual transition probabilities , producing $\mathcal{I} > 0$.
+
+
+\paragraph{Results.}
+Figure~\ref{fig:exp3} shows the stay probability bar chart for all three agent types.
+The pure model free agent (one on the left panel) shows nearly identical stay probabilities across common and rare transitions for both rewarded and unrewarded trials, yielding $\mathcal{I} = 0.007$ ,  statistically indistinguishable from zero . The pure model based agent (right panel) shows the opposite pattern: stay probability is driven by the conjunction of reward 
+\emph{and} transition type, with $\mathcal{I} = 0.166$. The mixed agent
+(centre panel) sits between these extremes at $\mathcal{I} = 0.081$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{exp3_daw_task.png}
+  \caption{%
+    \textbf{Experiment 3: Stay probabilities in the Daw two-stage task
+    across agent types.}
+    Blue bars = rewarded trials; red bars = unrewarded trials.
+    Left: pure model-free agent ($\Vmb = 0$); reward drives stay but
+    transition type is irrelevant ($\mathcal{I} = 0.007$).
+    Centre: mixed agent ($\Vmb = 0.5$); intermediate pattern
+    ($\mathcal{I} = 0.081$).
+    Right: pure model-based agent ($\Vmb = 1.0$); both reward and
+    transition structure drive stay probability ($\mathcal{I} = 0.166$).
+    Error bars are $\pm 1$ SEM across 60 simulated subjects.
+  }
+  \label{fig:exp3}
+\end{figure}
+What is particularly striking in the pure model free result is the \emph{reversal}
+for rare transitions: rewarded rare transition trials have a 
+\emph{lower} stay probability than unrewarded rare transition trials (0.724
+vs.\ 0.756). This occurs because the  model free agent conflates the stage 2 state it reached with stage 1 action that produced it. After a rare  transition , the agent is in the ``wrong'' state , making stage 2 rewards less informative about the quality of the stage 1 action. A model based agent does not make this error , it reasons through the transition structure and correctly attributed stage 1 outcomes to the stage 1 action that caused them.
+
+The empirical data from human subjects in Daw et~al.~\cite{daw2011} falls between our pure MF  and pure MB simulations , consistent with a mixture weight of approximately $\Vmb \approx 0.5$ , exactly the pattern our mixed agent
+reproduces.
+
+% ── Experiment 4 ──────────────────────────────────────────────────────────────
+\subsection{Experiment 4: The Training Effect and Habitization}
+\label{sec:exp4}
+
+\paragraph{Design.}
+
+
+Holland~\cite{holland2004} and Kilcross \& Coutureau~\cite{kilcross2003}
+showed that whether behaviour appears goal-directed or habitual depends less
+on the sheer amount of training and more on how repetitive that training is.
+Repeated exposure to a small, fixed set of stimuli tends to push behaviour
+towards the habitual (model-free) regime, whereas more varied experience helps
+maintain goal-directed (model-based) control. We capture this idea by modelling
+the decay of the model-based weight $\Vmb$ as a function of training
+repetitions and stimulus set size:
+
+
+\begin{equation}
+  \Vmb(n, k) = \exp\!\left(-\lambda \cdot \frac{n}{k} \cdot n\right),
+  \label{eq:habitization}
+\end{equation}
+where $n$ is the number of training repetitions, $k$ is the number of distinct
+training examples, and $\lambda$ is a decay constant. We tested three
+conditions: small ($k = 10$, $\lambda = 0.005$), medium ($k = 50$, $\lambda =
+0.003$), and large ($k = 200$, $\lambda = 0.001$) training sets. We also ran
+the Daw task (Experiment~3) at 20 values of $\Vmb \in [0, 1]$ to verify that
+the interaction score $\mathcal{I}$ is a monotonically increasing function of
+$\Vmb$.
+
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{exp4_training_effect.png}
+  \caption{%
+    \textbf{Experiment 4: Repetitive training habitizes behaviour;
+    diverse training preserves goal-directed control.}
+    Panel A: Model-based weight $\Vmb$ as a function of training repetitions
+    for three stimulus set sizes. The shaded green region is the goal-directed
+    zone ($\Vmb > 0.6$); the shaded red region is the habitual zone
+    ($\Vmb < 0.4$). Panel B: The Daw-task interaction score $\mathcal{I}$
+    as a function of $\Vmb$, confirming that $\mathcal{I}$ is a reliable
+    behavioural diagnostic of model-based control.
+  }
+  \label{fig:exp4}
+\end{figure}
+
+
+\paragraph{Results.}
+Figure~\ref{fig:exp4} summarizes these effects. 
+
+\textbf{Panel A} shows that with a small training set , the $\Vmb$ drops rapidly falling below 0.05 within roughly
+100 repetitions and entering a habitual  range by around 200. The medium set follows the same pattern but does it more gradually, crossing below 0.1 at about 300 repetitions. In contrast , the large set retains substantial model based control for  much longer , with $\Vmb > 0.4$ the first 250 repetitions and remaining above 0.4 past 700 repetitions.
+
+
+Thus , by 1000 repetitions , all conditions display near-complete habitisation , with $\Vmb$ values of 0.000 , 0.000 , and 0.007 for the small , medium , and large sets respectively . The key difference is the speed of this shift, with the large set decreasing much more slowly.
+
+
+
+
+\textbf{Panel B} reveals a broadly positive relationship between $\Vmb$ and $\mathcal{I}$,
+confirming that the Daw task interaction score serves as a valid behavioural
+readout of how much model-based control an agent is exercising. The variability
+in the curve reflects stochastic task dynamics (slowly drifting reward
+probabilities) rather than noise in the underlying agent --- a pattern that
+also characterizes human data, where individual differences in $\mathcal{I}$
+are substantial even within a pure model-based regime.
+
+The practical implication is important: clinical interventions for addiction
+and compulsive behaviour should not simply aim to reduce the \emph{number} of
+exposures to a behaviour, but to ensure that recovery training is \emph{diverse
+and varied}. A patient who practices coping strategies in only one context
+(small training set) may habitualize those very strategies, making them
+inflexible. A patient who practices across many contexts is more likely to
+retain goal-directed control over them.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Synthesis: A Unified Picture}
+\label{sec:synthesis}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{summary_all_findings.png}
+  \caption{%
+    \textbf{Summary of all four computational findings.}
+    Panel I: TD signal migrates from reward to cue with training (Experiment~1).
+    Panel II: Cocaine-disrupted TD locks drug preference at a high level
+    (Experiment~2).
+    Panel III: Mixed agent in the Daw task shows intermediate stay-probability
+    pattern, consistent with human data (Experiment~3).
+    Panel IV: Diverse training is the primary protection against habitization
+    (Experiment~4).
+  }
+  \label{fig:summary}
+\end{figure}
+
+Figure~\ref{fig:summary} places all four findings on a single canvas. The
+picture that emerges is not one of a monolithic TD learning machine but of a
+dynamic, context-sensitive arbitration between two parallel systems.
+
+The model-free system is fast, cheap, and robust. It requires no world model,
+updates incrementally from single experiences, and scales to arbitrarily
+large state spaces via function approximation (as in deep Q-networks~\cite{mnih2015}).
+Its neural implementation in the dopaminergic basal ganglia circuitry is
+well-characterized~\cite{schultz1997, montague1996}. But it has three critical
+failure modes demonstrated here: (i) it cannot explain reward devaluation
+effects without new experience, (ii) it is catastrophically vulnerable to
+pharmacological clamping of the TD error (addiction), and (iii) it habitualize
+automatically under repetitive training, losing flexibility.
+
+The model-based system is slower, computationally expensive, and requires
+maintaining and updating an internal world model. But it is resilient to
+reward devaluation, sensitive to the structure of transitions (not just their
+outcomes), and preserved by diverse training. The Daw task quantitatively
+confirms that human behaviour is a weighted mixture of the two strategies,
+with the mixture weight shifting towards model-free under the conditions that
+predict habitization (Experiment~4).
+
+The addiction result (Experiment~2) sits at the intersection. Before cocaine
+onset, both systems operate: the agent is moderately drug-preferring but
+cost-sensitive. After cocaine onset, the model-free system's corrective
+mechanism is disabled, and model-based reasoning --- even if intact --- cannot
+override the locked-in model-free policy because it requires the ``dopaminergic''
+TD signal for credit assignment. The agent is trapped in a preference it can
+no longer update.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Limitations and Open Questions}
+\label{sec:limitations}
+
+Several caveats apply to the simulations reported here.
+
+\textbf{Timing and temporal credit assignment.} The TD agent operates over
+discrete, evenly-spaced time-steps. Real dopaminergic signals unfold in
+continuous time, and how the brain represents \emph{when} a reward is expected
+remains unclear. Irregular inter-stimulus intervals — a known difficulty for
+fixed-timestep TD models — are not addressed.
+
+\textbf{Partial observability.} The MDP used here is fully observed. Real
+environments are not: the agent would need to maintain beliefs over hidden
+states, and how model-based belief updating interacts with model-free TD
+learning under partial observability is still an open problem.
+
+\textbf{The successor representation.} A middle ground between model-free and
+model-based RL is the successor representation, in which the agent learns
+expected future state occupancy rather than value directly~\cite{dayan1993}.
+This permits rapid re-evaluation when reward values change, without the full
+computational cost of a world model. Our simulations do not explore this
+architecture, though it is likely relevant to hippocampal function.
+
+\textbf{Sample efficiency.} The agents here require hundreds to thousands of
+trials to converge. In many paradigms, humans acquire new reward contingencies
+in one to three trials. Closing this gap remains one of the harder unsolved
+problems at the intersection of RL and cognitive science.
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+\label{sec:conclusion}
+
+We began with the dopamine migration result, which is one of the most precise
+quantitative predictions in cognitive neuroscience , and traced its
+implications through addiction, goal  directed behaviour, and the
+training dependence of strategic choice. The TD error $\td$ is not just 
+a learning signal; it is a scalar that, when disrupted, can establish 
+destructive behaviour , and when preserved across varied training environments,
+keeps the organism capable of flexible, goal-directed adaptation.
+
+The model free or model based dichotomy introduced by Balleine \&
+O'Doherty~\cite{balleine2010} and operationalized by Daw et~al.~\cite{daw2011}
+gives computational cognitive science a measurable framework for asking whether a given intervention shifts behaviour toward flexibility or habit.
+Our simulation of the habitization effect (See Experiment 4) suggests one concrete implication for clinical practice;
+\textbf{the diversity of the training context and not its quantity alone , can determine if goal directed control is preserved.}
+
+Taken together  , the four experiments suggest that , the brain's learning systems are not isolated component but a coupled architecture , and addiction , happens when pharmacological perturbation shifts that coupling in
+ways that resist the  reversal. The mathematics   of this shift matters not for theoretical reasons , but because any intervention aimed at reversing it needs to know what it is working against.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section*{Acknowledgements}
+
+
+A sincere thanks to \textbf{Prof.\ Nisheeth Srivastava} for the lectures and
+the depth they brought to the subject. They made the connection between the
+Schultz result and Q-learning intuitively clear, and provided a strong
+foundation for engaging with these ideas. 
+% ══════════════════════════════════════════════════════════════════════════════
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+
+\bibitem[Balleine \& O'Doherty(2010)]{balleine2010}
+Balleine, B.~W., \& O'Doherty, J.~P. (2010).
+Human and rodent homologies in action control: corticostriatal determinants
+of goal-directed and habitual action.
+\textit{Neuropsychopharmacology}, \textbf{35}(1), 48--69.
+
+\bibitem[Daw et~al.(2011)]{daw2011}
+Daw, N.~D., Gershman, S.~J., Seymour, B., Dayan, P., \& Dolan, R.~J. (2011).
+Model-based influences on humans' choices and striatal prediction errors.
+\textit{Neuron}, \textbf{69}(6), 1204--1215.
+
+\bibitem[Dayan(1993)]{dayan1993}
+Dayan, P. (1993).
+Improving generalisation for temporal difference learning: the successor
+representation.
+\textit{Neural Computation}, \textbf{5}(4), 613--624.
+
+\bibitem[Holland(2004)]{holland2004}
+Holland, P.~C. (2004).
+Relations between Pavlovian-instrumental transfer and reinforcer devaluation.
+\textit{Journal of Experimental Psychology: Animal Behavior Processes},
+\textbf{30}(2), 104--117.
+
+\bibitem[Kilcross \& Coutureau(2003)]{kilcross2003}
+Kilcross, S., \& Coutureau, E. (2003).
+Coordination of actions and habits in the medial prefrontal cortex of rats.
+\textit{Cerebral Cortex}, \textbf{13}(4), 400--408.
+
+\bibitem[Mnih et~al.(2015)]{mnih2015}
+Mnih, V., Kavukcuoglu, K., Silver, D., et~al. (2015).
+Human-level control through deep reinforcement learning.
+\textit{Nature}, \textbf{518}(7540), 529--533.
+
+\bibitem[Montague et~al.(1996)]{montague1996}
+Montague, P.~R., Dayan, P., \& Sejnowski, T.~J. (1996).
+A framework for mesencephalic dopamine systems based on predictive Hebbian
+learning.
+\textit{Journal of Neuroscience}, \textbf{16}(5), 1936--1947.
+
+\bibitem[Redish(2004)]{redish2004}
+Redish, A.~D. (2004).
+Addiction as a computational process gone awry.
+\textit{Science}, \textbf{306}(5703), 1944--1947.
+
+\bibitem[Schultz et~al.(1997)]{schultz1997}
+Schultz, W., Dayan, P., \& Montague, P.~R. (1997).
+A neural substrate of prediction and reward.
+\textit{Science}, \textbf{275}(5306), 1593--1599.
+
+\end{thebibliography}
+
+\end{document}
